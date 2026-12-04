@@ -20,6 +20,7 @@ from sklearn.preprocessing import MinMaxScaler   # scale data in 0-1 range
 from sklearn.feature_selection import SequentialFeatureSelector
 
 from sklearn.linear_model import LinearRegression
+from sklearn.neighbors import KNeighborsRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from mpl_toolkits.mplot3d import Axes3D
@@ -72,28 +73,16 @@ def plot_exploration_grid(df, features, out_dir_fig='./output/figs/'):
 
 def linear_regression_1d(df, feature, y_var, r_seed, fname, test_size=0.2):
     #Define x and y for the regression
-    x = df_trails[[feature]].to_numpy() # to numpy to have a 1D array, otherwise is a 1D df
-    # x = df_trails[['length', 'uphill', 'downhill']] # Multiple features
+    x = df_trails[[feature]].to_numpy()
     y = df_trails[y_var].to_numpy()
 
     # split train-test datasets
     x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
 
     # start regression
-
-    # normalize features values - scale accordingly
-    #scaler = StandardScaler()
-    #x_scaled = scaler.fit_transform(x)
-    # add intercept column for statsmodel
     x_const = sm.add_constant(x_train)
-
-    # alternative : normalize features values in 0-1 range
-    # scaler = MinMaxScaler()
-    # x_scaled = scaler.fit_transform(x)
-
     model = sm.OLS(y_train, x_const)
     results = model.fit()
-    #print(results.summary())
 
     print_to_file(fname, '')
     print_to_file(fname, 'Linear regression: y=' + y_var + ', x=' + feature)
@@ -262,6 +251,44 @@ def multiple_linear_regression(df, features, y_var, r_seed, fname, test_size=0.2
 
 
 
+def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
+    #Define x and y for the regression
+    x = df_trails[features].to_numpy()
+    y = df_trails[y_var].to_numpy()
+    
+    # split data into train and test datasets
+    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
+
+    # define train df for later plotting
+    df_train = pd.DataFrame(x_train, columns=features)
+    df_train[y_var] = y_train
+    x_const = sm.add_constant(df_train[features])
+
+    knn_regressor = KNeighborsRegressor(n_neighbors=k)
+    knn_regressor.fit(x_train, y_train)
+
+    print_to_file(fname, '')
+    print_to_file(fname, 'kNN regression: y=' + y_var + ', x=' + ', '.join(features))
+    print_to_file(fname, 'k = {}'.format(k))
+
+    # get prediction for train variables
+    y_pred_train = knn_regressor.predict(x_train)
+
+    # get predictions
+    y_pred_test = knn_regressor.predict(x_test)
+    y_pred_train = knn_regressor.predict(x_train)
+
+    # knn_regressor accuracy
+    r2_train = r2_score(y_train, y_pred_train)
+    r2_test = r2_score(y_test, y_pred_test)
+
+    print_to_file(fname, 'Train R2 = {:.3f}'.format(r2_train))
+    print_to_file(fname, 'Test R2 = {:.3f}'.format(r2_test))
+    print_to_file(fname, '')
+
+    return [r2_train, r2_test]
+
+
 #out_fname = f'report_{datetime.now():%Y-%m-%d_%H-%M}'
 out_dir = f'./output/'
 out_fname = out_dir+f'report.md'
@@ -275,8 +302,6 @@ in_fname = '../create_dataset/gpx_files/trails.csv'
 df_trails = pd.read_csv(in_fname)
 
 print_to_file(out_fname, 'Opening ' + in_fname + ' file.')
-
-# print(df_trails)
 
 #inspect dataset
 print('Info on trails length:\n mean = {:.2f} m \n std = {:.2f} m \n min = {:.2f} m \n max = {:.2f} m'\
@@ -295,9 +320,8 @@ print('Info on trails downhill:\n mean = {:.2f} m \n std = {:.2f} m \n min = {:.
       .format(df_trails['downhill'].mean(), df_trails['downhill'].std(),\
               df_trails['downhill'].min(), df_trails['downhill'].max()))
 
-# Uso, prima di fare qualsiasi fit:
+# exploratory grid before any fit
 plot_exploration_grid(df_trails, list(df_trails.columns.values))
-
 
 # one-hot encoding of categorical features
 df_trails = pd.get_dummies(df_trails, columns=['circular'], drop_first=True).astype(int)
@@ -310,7 +334,6 @@ printinfo('Checking dataframe after cleanup, before regression.')
 print(df_trails.info())  # Check column types and missing values
 print(df_trails.describe())  # Get summary statistics
 printinfo('')
-
 
 # get list of variables after manipulation (get dummies changes name)
 feature_list = list(df_trails.columns.values)
@@ -327,3 +350,34 @@ variables_selection(df_trails, feature_list, 'time', r_seed=42, fname=out_fname,
 # multiple linear regression
 #multiple_linear_regression(df_trails, ['length', 'uphill', 'downhill'], 'time', r_seed=42, fname=out_fname, test_size=0.2)
 multiple_linear_regression(df_trails, ['length', 'downhill'], 'time', r_seed=42, fname=out_fname, test_size=0.2)
+
+# use knn regression as a comparison
+knn_regression(df_trails, ['length', 'downhill'], 'time', k=5, r_seed=42, fname=out_fname, test_size=0.2)
+
+# check bias-variance tradeoff
+r2_train_list = []
+r2_test_list = []
+
+k_min = 2
+k_max = 80
+
+for i in range(k_min, k_max):
+    r2_train, r2_test = knn_regression(df_trails, ['length', 'downhill'], 'time', k=i, r_seed=42, fname=out_fname, test_size=0.2)
+    r2_train_list.append(r2_train)
+    r2_test_list.append(r2_test)
+
+
+x_knn = np.linspace(k_min, k_max, k_max-k_min)
+
+fig, ax = plt.subplots(figsize=(7, 5))
+ax.plot(x_knn, r2_train_list, color="C0", linestyle="-", linewidth=2, label="Train R2")
+ax.plot(x_knn, r2_test_list, color="C1", linestyle="--", linewidth=2, label="Test R2")
+ax.set_xlabel("Number of neighbors")
+ax.set_ylabel("R2")
+ax.set_title("Variance-bias tradeoff with kNN")
+ax.legend()
+ax.grid(True, alpha=0.3)
+#ax.set_xlim(0, 10)
+#ax.set_ylim(-1.5, 1.5)
+fig.tight_layout()
+fig.savefig("knn_BV_tradeoff.png", dpi=200)
