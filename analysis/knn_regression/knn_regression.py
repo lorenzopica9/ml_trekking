@@ -26,11 +26,15 @@ def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
     y = df[y_var].to_numpy()
     
     # split data into train and test datasets
-    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
+    x_train_unscaled, x_test_unscaled, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
 
     # define train df for later plotting
-    df_train = pd.DataFrame(x_train, columns=features)
+    df_train = pd.DataFrame(x_train_unscaled, columns=features)
     df_train[y_var] = y_train
+
+    scaler = StandardScaler()
+    x_train = scaler.fit_transform(x_train_unscaled)
+    x_test = scaler.transform(x_test_unscaled)
 
     knn_regressor = KNeighborsRegressor(n_neighbors=k)
     knn_regressor.fit(x_train, y_train)
@@ -55,3 +59,31 @@ def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
     print_to_file(fname, '')
 
     return [r2_train, r2_test]
+
+
+def knn_bias_variance_tradeoff(df, out_dir, features, y_var, k_min, k_max, r_seed, fname, test_size=0.2):
+    r2_train_list = []
+    r2_test_list = []
+
+    for i in range(k_min, k_max):
+        r2_train, r2_test = knn_regression(df, features, y_var, k=i, r_seed=r_seed, fname=fname, test_size=test_size)
+        r2_train_list.append(r2_train)
+        r2_test_list.append(r2_test)
+
+
+    x_knn = np.linspace(k_min, k_max, k_max-k_min)
+
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.plot(x_knn, r2_train_list, color="C0", linestyle="-", linewidth=2, label="Train R2")
+    ax.plot(x_knn, r2_test_list, color="C1", linestyle="--", linewidth=2, label="Test R2")
+    ax.set_xlabel("Number of neighbors")
+    ax.set_ylabel("R2")
+    ax.set_title("Variance-bias tradeoff with kNN")
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    #ax.set_xlim(0, 10)
+    #ax.set_ylim(-1.5, 1.5)
+    fig.tight_layout()
+    fig.savefig(out_dir / 'figs' / "knn_BV_tradeoff.png", dpi=200)
+
+    return [r2_train_list, r2_test_list]

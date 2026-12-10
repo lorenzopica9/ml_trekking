@@ -3,7 +3,7 @@ from scipy.stats import pearsonr
 import matplotlib.pyplot as plt
 import os
 
-def plot_exploration_grid(df, features, out_dir_fig='./output/figs/'):
+def plot_exploration_grid(df, features, out_dir_fig):
 
     # get pearson coefficient for each cell above the diagonal
     def corr_annot(x, y, **kwargs):
@@ -29,4 +29,4 @@ def plot_exploration_grid(df, features, out_dir_fig='./output/figs/'):
     g.fig.suptitle("Variables preliminary exploration", y=1.02)
 
     os.makedirs(out_dir_fig, exist_ok=True)
-    g.savefig(out_dir_fig + 'exploration_grid.png', dpi=200)
+    g.savefig(out_dir_fig / 'exploration_grid.png', dpi=200)

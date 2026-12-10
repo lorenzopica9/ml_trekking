@@ -22,7 +22,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from utilities.printing.plotting import plot_exploration_grid
 from utilities.printing.print_info import print_to_file, printinfo
 
-def linear_regression_1d(df, feature, y_var, r_seed, fname, test_size=0.2):
+def linear_regression_1d(df, out_dir, feature, y_var, r_seed, fname, test_size=0.2):
     #Define x and y for the regression
     x = df[[feature]].to_numpy()
     y = df[y_var].to_numpy()
@@ -81,9 +81,9 @@ def linear_regression_1d(df, feature, y_var, r_seed, fname, test_size=0.2):
 
     fig.tight_layout()
 
-    out_dir_fig = f'./output/figs/'
+    out_dir_fig = out_dir / 'figs/'
     os.makedirs(out_dir_fig, exist_ok=True)
-    fig.savefig(out_dir_fig+'fit_'+feature+'.png', dpi=200)
+    fig.savefig(out_dir_fig / f'fit_{feature}.png', dpi=200)
 
 
 def variables_selection(df, features, y_var, r_seed, fname, sel_type, test_size=0.2):
@@ -105,10 +105,14 @@ def variables_selection(df, features, y_var, r_seed, fname, sel_type, test_size=
     
 
 
-def multiple_linear_regression(df, features, y_var, r_seed, fname, test_size=0.2):
+def multiple_linear_regression(df, out_dir, features, y_var, r_seed, fname, test_size=0.2):
     #Define x and y for the regression
     x = df[features].to_numpy()
     y = df[y_var].to_numpy()
+
+    # create output directory for figures
+    out_dir_fig = out_dir / 'figs/'
+    os.makedirs(out_dir_fig, exist_ok=True)
     
     # split data into train and test datasets
     x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
@@ -186,16 +190,13 @@ def multiple_linear_regression(df, features, y_var, r_seed, fname, test_size=0.2
         ax.set_zlabel(y_var)
         fig.tight_layout()
 
-        out_dir_fig = f'./output/figs/'
-        os.makedirs(out_dir_fig, exist_ok=True)
-        fout_fig = f'{out_dir_fig}fit3d_{features[0]}_{features[1]}.png'
-        fig.savefig(fout_fig, dpi=200)
+        out_fig_name = f'{out_dir_fig / f"fit3d_{features[0]}_{features[1]}.png"}'
+        fig.savefig(out_fig_name, dpi=200)
         plt.close(fig)
 
     # plot projection on each feature to estimate fit quality
-    out_dir_fig = f'./output/figs/'
     fig_proj = plt.figure(figsize=(12, 8))
     sm.graphics.plot_partregress_grid(results, fig=fig_proj)
     fig_proj.tight_layout()
-    fout_fig = f'{out_dir_fig}fit3d_partial_regression_grid.png'
-    fig_proj.savefig(fout_fig, dpi=200)
+    out_fig_name = f'{out_dir_fig / f"fit3d_partial_regression_grid.png"}'
+    fig_proj.savefig(out_fig_name, dpi=200)
