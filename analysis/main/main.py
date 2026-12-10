@@ -13,11 +13,11 @@ from sklearn.preprocessing import MinMaxScaler   # scale data in 0-1 range
 
 from utilities.printing.plotting import plot_exploration_grid
 from utilities.printing.print_info import print_to_file, printinfo
-from linear_regression.linear_regression import linear_regression_1d, variables_selection, multiple_linear_regression
-from knn_regression.knn_regression import knn_regression
+from analysis.linear_regression.linear_regression import linear_regression_1d, variables_selection, multiple_linear_regression
+from analysis.knn_regression.knn_regression import knn_regression
 
 # get repo root path
-repo_root = Path(__file__).resolve().parents[1]
+repo_root = Path(__file__).resolve().parents[2]
 
 # create output directory and report file
 # out_dir = repo_root / 'output' / f'{datetime.now():%Y-%m-%d_%H-%M}' / ''
@@ -29,7 +29,7 @@ with open(out_fname, 'w', encoding='utf-8') as f:
     f.write('Starting trails analysis.\n')
 
 # file to open containing data
-in_fname = repo_root / 'create_dataset/gpx_files/trails.csv'
+in_fname = repo_root / 'create_dataset' / 'gpx_files' / 'trails.csv'
 df_trails = pd.read_csv(in_fname)
 
 print_to_file(out_fname, 'Opening ' + str(in_fname) + ' file.')
