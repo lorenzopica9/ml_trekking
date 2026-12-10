@@ -31,7 +31,6 @@ def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
     # define train df for later plotting
     df_train = pd.DataFrame(x_train, columns=features)
     df_train[y_var] = y_train
-    x_const = sm.add_constant(df_train[features])
 
     knn_regressor = KNeighborsRegressor(n_neighbors=k)
     knn_regressor.fit(x_train, y_train)

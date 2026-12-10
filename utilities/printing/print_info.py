@@ -10,5 +10,6 @@ def printinfo(text):
 
 
 def print_to_file(file, text):
+    print(text)
     with open(file, 'a', encoding='utf-8') as f:
         f.write(text + '\n')
