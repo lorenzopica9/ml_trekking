@@ -1,20 +1,16 @@
-import math
 from datetime import datetime
 import os
 
 import numpy as np
 import pandas as pd
 
-import matplotlib.pyplot as plt
-
 import statsmodels .api as sm
 
-from statsmodels .stats. outliers_influence \
-import variance_inflation_factor as VIF
-from statsmodels .stats.anova import anova_lm
+from pathlib import Path
+
+import matplotlib.pyplot as plt
 
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
 from sklearn.preprocessing import StandardScaler # scale data as preprocessing
 from sklearn.preprocessing import MinMaxScaler   # scale data in 0-1 range
 from sklearn.feature_selection import SequentialFeatureSelector
@@ -23,58 +19,13 @@ from sklearn.linear_model import LinearRegression
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from mpl_toolkits.mplot3d import Axes3D
-
-# define small function for clean info display
-def printinfo(text):
-    if not isinstance(text, str):
-        raise TypeError('printinfo only accepts strings as arguments.')
-    if text == '':
-        print('#' * 100 + '\n')
-    else:
-        print('#' * math.floor((100 - len(text) - 2)/2) + ' ' + text + ' ' + '#' * math.ceil((100 - len(text) - 2)/2))
-
-
-def print_to_file(file, text):
-    with open(out_fname, 'a', encoding='utf-8') as f:
-        f.write(text + '\n')
-
-
-import seaborn as sns
-from scipy.stats import pearsonr
-
-def plot_exploration_grid(df, features, out_dir_fig='./output/figs/'):
-
-    # get pearson coefficient for each cell above the diagonal
-    def corr_annot(x, y, **kwargs):
-        # coefficient and p-value
-        r, p = pearsonr(x, y)
-        ax = plt.gca()
-        ax.annotate(f'r = {r:.2f}', xy=(0.5, 0.5), xycoords='axes fraction',
-                    ha='center', va='center', fontsize=12)
-        ax.set_axis_off()
-
-    # create empty grid
-    g = sns.PairGrid(df[features], diag_sharey=False)
-
-    # map_diag apllies specified instruction to diagonal cells
-    g.map_diag(sns.histplot, kde=True)
-
-    # map_lower applies specified instruction to below diagonal cells
-    g.map_lower(sns.scatterplot, s=15, alpha=0.6)   # s = dimensione punti, alpha = trasparenza
-
-    # map_upper applies specified instruction to above diagonal cells
-    g.map_upper(corr_annot)
-
-    g.fig.suptitle("Variables preliminary exploration", y=1.02)
-
-    os.makedirs(out_dir_fig, exist_ok=True)
-    g.savefig(out_dir_fig + 'exploration_grid.png', dpi=200)
+from utilities.printing.plotting import plot_exploration_grid
+from utilities.printing.print_info import print_to_file, printinfo
 
 def linear_regression_1d(df, feature, y_var, r_seed, fname, test_size=0.2):
     #Define x and y for the regression
-    x = df_trails[[feature]].to_numpy()
-    y = df_trails[y_var].to_numpy()
+    x = df[[feature]].to_numpy()
+    y = df[y_var].to_numpy()
 
     # split train-test datasets
     x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
@@ -136,8 +87,8 @@ def linear_regression_1d(df, feature, y_var, r_seed, fname, test_size=0.2):
 
 
 def variables_selection(df, features, y_var, r_seed, fname, sel_type, test_size=0.2):
-    x = df_trails[features].to_numpy()
-    y = df_trails[y_var].to_numpy()
+    x = df[features].to_numpy()
+    y = df[y_var].to_numpy()
 
     x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
 
@@ -156,8 +107,8 @@ def variables_selection(df, features, y_var, r_seed, fname, sel_type, test_size=
 
 def multiple_linear_regression(df, features, y_var, r_seed, fname, test_size=0.2):
     #Define x and y for the regression
-    x = df_trails[features].to_numpy()
-    y = df_trails[y_var].to_numpy()
+    x = df[features].to_numpy()
+    y = df[y_var].to_numpy()
     
     # split data into train and test datasets
     x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
@@ -253,8 +204,8 @@ def multiple_linear_regression(df, features, y_var, r_seed, fname, test_size=0.2
 
 def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
     #Define x and y for the regression
-    x = df_trails[features].to_numpy()
-    y = df_trails[y_var].to_numpy()
+    x = df[features].to_numpy()
+    y = df[y_var].to_numpy()
     
     # split data into train and test datasets
     x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
@@ -287,97 +238,3 @@ def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
     print_to_file(fname, '')
 
     return [r2_train, r2_test]
-
-
-#out_fname = f'report_{datetime.now():%Y-%m-%d_%H-%M}'
-out_dir = f'./output/'
-out_fname = out_dir+f'report.md'
-
-os.makedirs(out_dir, exist_ok=True)
-with open(out_fname, 'w', encoding='utf-8') as f:
-    f.write('Starting trails analysis.\n')
-
-# file to open containing data
-in_fname = '../create_dataset/gpx_files/trails.csv'
-df_trails = pd.read_csv(in_fname)
-
-print_to_file(out_fname, 'Opening ' + in_fname + ' file.')
-
-#inspect dataset
-print('Info on trails length:\n mean = {:.2f} m \n std = {:.2f} m \n min = {:.2f} m \n max = {:.2f} m'\
-      .format(df_trails['length'].mean(), df_trails['length'].std(),\
-              df_trails['length'].min(), df_trails['length'].max()))
-
-print('Info on trails time:\n mean = {:.2f} m \n std = {:.2f} m \n min = {:.2f} m \n max = {:.2f} m'\
-      .format(df_trails['time'].mean(), df_trails['time'].std(),\
-              df_trails['time'].min(), df_trails['time'].max()))
-
-print('Info on trails uphill:\n mean = {:.2f} m \n std = {:.2f} m \n min = {:.2f} m \n max = {:.2f} m'\
-      .format(df_trails['uphill'].mean(), df_trails['uphill'].std(),\
-              df_trails['uphill'].min(), df_trails['uphill'].max()))
-
-print('Info on trails downhill:\n mean = {:.2f} m \n std = {:.2f} m \n min = {:.2f} m \n max = {:.2f} m'\
-      .format(df_trails['downhill'].mean(), df_trails['downhill'].std(),\
-              df_trails['downhill'].min(), df_trails['downhill'].max()))
-
-# exploratory grid before any fit
-plot_exploration_grid(df_trails, list(df_trails.columns.values))
-
-# one-hot encoding of categorical features
-df_trails = pd.get_dummies(df_trails, columns=['circular'], drop_first=True).astype(int)
-
-#Cleanup dataset removing missing values
-df_trails.dropna(inplace=True)
-
-# fast check before proceeding with the regression
-printinfo('Checking dataframe after cleanup, before regression.')
-print(df_trails.info())  # Check column types and missing values
-print(df_trails.describe())  # Get summary statistics
-printinfo('')
-
-# get list of variables after manipulation (get dummies changes name)
-feature_list = list(df_trails.columns.values)
-feature_list.remove('time')
-
-# perform linear regression on each single feature
-for feature in feature_list:
-    linear_regression_1d(df_trails, feature, 'time', r_seed=42, fname=out_fname, test_size=0.2)
-
-# choose variables to include in multiple linear regression
-variables_selection(df_trails, feature_list, 'time', r_seed=42, fname=out_fname, sel_type='forward', test_size=0.2)
-variables_selection(df_trails, feature_list, 'time', r_seed=42, fname=out_fname, sel_type='backward', test_size=0.2)
-
-# multiple linear regression
-#multiple_linear_regression(df_trails, ['length', 'uphill', 'downhill'], 'time', r_seed=42, fname=out_fname, test_size=0.2)
-multiple_linear_regression(df_trails, ['length', 'downhill'], 'time', r_seed=42, fname=out_fname, test_size=0.2)
-
-# use knn regression as a comparison
-knn_regression(df_trails, ['length', 'downhill'], 'time', k=5, r_seed=42, fname=out_fname, test_size=0.2)
-
-# check bias-variance tradeoff
-r2_train_list = []
-r2_test_list = []
-
-k_min = 2
-k_max = 80
-
-for i in range(k_min, k_max):
-    r2_train, r2_test = knn_regression(df_trails, ['length', 'downhill'], 'time', k=i, r_seed=42, fname=out_fname, test_size=0.2)
-    r2_train_list.append(r2_train)
-    r2_test_list.append(r2_test)
-
-
-x_knn = np.linspace(k_min, k_max, k_max-k_min)
-
-fig, ax = plt.subplots(figsize=(7, 5))
-ax.plot(x_knn, r2_train_list, color="C0", linestyle="-", linewidth=2, label="Train R2")
-ax.plot(x_knn, r2_test_list, color="C1", linestyle="--", linewidth=2, label="Test R2")
-ax.set_xlabel("Number of neighbors")
-ax.set_ylabel("R2")
-ax.set_title("Variance-bias tradeoff with kNN")
-ax.legend()
-ax.grid(True, alpha=0.3)
-#ax.set_xlim(0, 10)
-#ax.set_ylim(-1.5, 1.5)
-fig.tight_layout()
-fig.savefig("knn_BV_tradeoff.png", dpi=200)
