@@ -21,7 +21,8 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from utilities.printing.plotting import plot_exploration_grid
 from utilities.printing.print_info import print_to_file, printinfo
-from linear_regression.linear_regression import linear_regression_1d, variables_selection, multiple_linear_regression, knn_regression
+from linear_regression.linear_regression import linear_regression_1d, variables_selection, multiple_linear_regression
+from knn_regression.knn_regression import knn_regression
 
 
 #out_fname = f'report_{datetime.now():%Y-%m-%d_%H-%M}'
