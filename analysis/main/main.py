@@ -85,5 +85,5 @@ variables_selection(df_trails, feature_list, 'time', r_seed=42, fname=out_fname,
 multiple_linear_regression(df_trails, out_dir, ['length', 'downhill'], 'time', r_seed=42, fname=out_fname, test_size=0.2)
 
 # use knn regression as a comparison
-knn_regression(df_trails, ['length', 'downhill'], 'time', k=5, r_seed=42, fname=out_fname, test_size=0.2)
+knn_regression(df_trails, ['length', 'downhill'], 'time', k=10, r_seed=42, fname=out_fname, test_size=0.2)
 knn_bias_variance_tradeoff(df_trails, out_dir, ['length', 'downhill'], 'time', k_min=2, k_max=80, r_seed=42, fname=out_fname, test_size=0.2)
