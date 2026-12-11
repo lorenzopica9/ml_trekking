@@ -6,21 +6,18 @@ import pandas as pd
 
 import statsmodels .api as sm
 
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler # scale data as preprocessing
-from sklearn.preprocessing import MinMaxScaler   # scale data in 0-1 range
 from sklearn.feature_selection import SequentialFeatureSelector
 
 from sklearn.linear_model import LinearRegression
-from sklearn.neighbors import KNeighborsRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-from utilities.printing.plotting import plot_exploration_grid
-from utilities.printing.print_info import print_to_file, printinfo
+from utilities.printing.print_info import print_to_file
+
+from sklearn.model_selection import KFold
 
 def linear_regression_1d(df, out_dir, feature, y_var, r_seed, fname, test_size=0.2):
     #Define x and y for the regression
@@ -54,26 +51,30 @@ def linear_regression_1d(df, out_dir, feature, y_var, r_seed, fname, test_size=0
 
     # model accuracy on train data
     rse = np.sqrt(results.scale)
+    mse = mean_squared_error(y_train, results.predict(x_const))
     r2 = results.rsquared
     mae = mean_absolute_error(y_train, results.predict(x_const))
 
     # print train accuracy metrics
-    print_to_file(fname, 'Train RSE = {:.2f}'.format(rse))
     print_to_file(fname, 'Train R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
+    print_to_file(fname, 'Train RSE = {:.2f}'.format(rse))
+    print_to_file(fname, 'Train MSE = {:.2f}'.format(mse))
     print_to_file(fname, 'Train MAE = {:.2f}'.format(mae))
 
     # compute predictions on test data
     x_test_const = sm.add_constant(x_test)
     y_pred_test = results.predict(x_test_const)
-    mae_test = mean_absolute_error(y_test, y_pred_test)
 
     # evaluate model on test data and print to file
     r2_test = r2_score(y_test, y_pred_test)
     test_rse = np.sqrt(np.mean((y_test - y_pred_test) ** 2))
+    test_mse = mean_squared_error(y_test, y_pred_test)
+    mae_test = mean_absolute_error(y_test, y_pred_test)
 
     # print test accuracy metrics
-    print_to_file(fname, f"Test RSE = {test_rse:.3f}")
     print_to_file(fname, f"Test R2 = {r2_test:.3f}")
+    print_to_file(fname, f"Test RSE = {test_rse:.3f}")
+    print_to_file(fname, f"Test MSE = {test_mse:.3f}")
     print_to_file(fname, f"Test MAE = {mae_test:.3f}")
     print_to_file(fname, '')
 
@@ -108,6 +109,41 @@ def linear_regression_1d(df, out_dir, feature, y_var, r_seed, fname, test_size=0
     os.makedirs(out_dir_fig, exist_ok=True)
     fig.savefig(out_dir_fig / f'fit_{feature}.png', dpi=200)
 
+    # add k-fold cross-validation
+    kf = KFold(n_splits=5, shuffle=True, random_state=r_seed)
+    kf_avg_r2 = []
+    kf_avg_rse = []
+    kf_avg_mse = []
+    kf_avg_mae = []
+
+    for train_index, test_index in kf.split(x):
+        x_train_kf, x_test_kf = x[train_index], x[test_index]
+        y_train_kf, y_test_kf = y[train_index], y[test_index]
+
+        # scale data
+        scaler_kf = StandardScaler()
+        x_train_kf_scaled = scaler_kf.fit_transform(x_train_kf)
+        x_test_kf_scaled = scaler_kf.transform(x_test_kf)
+
+        # fit model
+        model_kf = LinearRegression()
+        model_kf.fit(x_train_kf_scaled, y_train_kf)
+
+        # predict and evaluate on test set
+        y_pred_kf = model_kf.predict(x_test_kf_scaled)
+        r2_kf = r2_score(y_test_kf, y_pred_kf)
+        mae_kf = np.mean(np.abs(y_test_kf - y_pred_kf))
+        mse_kf = np.mean((y_test_kf - y_pred_kf) ** 2)
+        kf_avg_r2.append(r2_kf)
+        kf_avg_rse.append(np.sqrt(mse_kf))
+        kf_avg_mse.append(mse_kf)
+        kf_avg_mae.append(mae_kf)
+
+    print_to_file(fname, 'K-fold cross-validation results:')
+    print_to_file(fname, 'Average test R2 = {:.3f}'.format(np.mean(kf_avg_r2)))
+    print_to_file(fname, 'Average test RSE = {:.3f}'.format(np.mean(kf_avg_rse)))
+    print_to_file(fname, 'Average test MSE = {:.3f}'.format(np.mean(kf_avg_mse)))
+    print_to_file(fname, 'Average test MAE = {:.3f}'.format(np.mean(kf_avg_mae)))
 
 def variables_selection(df, features, y_var, r_seed, fname, sel_type, test_size=0.2):
     x = df[features].to_numpy()
@@ -172,25 +208,29 @@ def multiple_linear_regression(df, out_dir, features, y_var, r_seed, fname, test
     rse = np.sqrt(results.scale)
     r2 = results.rsquared
     mae = mean_absolute_error(y_train, results.predict(x_const))
+    mse = mean_squared_error(y_train, results.predict(x_const))
     f_stat = results.fvalue
     f_stat_pv = results.f_pvalue
 
     # print train accuracy metrics
-    print_to_file(fname, 'RSE = {:.2f}'.format(rse))
-    print_to_file(fname, 'R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
-    print_to_file(fname, 'MAE = {:.2f}'.format(mae))
-    print_to_file(fname, 'F-stat = {:.2f}, p-value = {:.2f}'.format(f_stat, f_stat_pv))
+    print_to_file(fname, 'Train R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
+    print_to_file(fname, 'Train RSE = {:.2f}'.format(rse))
+    print_to_file(fname, 'Train MSE = {:.2f}'.format(mse))
+    print_to_file(fname, 'Train MAE = {:.2f}'.format(mae))
+    print_to_file(fname, 'Train F-stat = {:.2f}, p-value = {:.2f}'.format(f_stat, f_stat_pv))
 
     # evaluate model on test data and print to file
     x_test_const = sm.add_constant(x_test)
     y_pred_test = results.predict(x_test_const)
     r2_test = r2_score(y_test, y_pred_test)
     rse_test = np.sqrt(np.mean((y_test - y_pred_test) ** 2))
+    mse_test = mean_squared_error(y_test, y_pred_test)
     mae_test = mean_absolute_error(y_test, y_pred_test)
 
     # print test accuracy metrics
-    print_to_file(fname, f"Test RSE = {rse_test:.3f}")
     print_to_file(fname, f"Test R2 = {r2_test:.3f}")
+    print_to_file(fname, f"Test RSE = {rse_test:.3f}")
+    print_to_file(fname, f"Test MSE = {mse_test:.3f}")
     print_to_file(fname, f"Test MAE = {mae_test:.3f}")
     print_to_file(fname, '')
 
@@ -244,3 +284,40 @@ def multiple_linear_regression(df, out_dir, features, y_var, r_seed, fname, test
     fig_proj.tight_layout()
     out_fig_name = f'{out_dir_fig / f"fit3d_partial_regression_grid.png"}'
     fig_proj.savefig(out_fig_name, dpi=200)
+
+    # add k-fold cross-validation
+    kf = KFold(n_splits=5, shuffle=True, random_state=r_seed)
+    kf_avg_r2 = []
+    kf_avg_rse = []
+    kf_avg_mse = []
+    kf_avg_mae = []
+
+    for train_index, test_index in kf.split(x):
+        x_train_kf, x_test_kf = x[train_index], x[test_index]
+        y_train_kf, y_test_kf = y[train_index], y[test_index]
+
+        # scale data
+        scaler_kf = StandardScaler()
+        x_train_kf_scaled = scaler_kf.fit_transform(x_train_kf)
+        x_test_kf_scaled = scaler_kf.transform(x_test_kf)
+
+        # fit model
+        model_kf = LinearRegression()
+        model_kf.fit(x_train_kf_scaled, y_train_kf)
+
+        # predict and evaluate on test set
+        y_pred_kf = model_kf.predict(x_test_kf_scaled)
+        r2_kf = r2_score(y_test_kf, y_pred_kf)
+        mae_kf = np.mean(np.abs(y_test_kf - y_pred_kf))
+        mse_kf = np.mean((y_test_kf - y_pred_kf) ** 2)
+        kf_avg_r2.append(r2_kf)
+        kf_avg_rse.append(np.sqrt(mse_kf))
+        kf_avg_mse.append(mse_kf)
+        kf_avg_mae.append(mae_kf)
+
+
+    print_to_file(fname, 'K-fold cross-validation results:')
+    print_to_file(fname, 'Average test R2 = {:.3f}'.format(np.mean(kf_avg_r2)))
+    print_to_file(fname, 'Average test RSE = {:.3f}'.format(np.mean(kf_avg_rse)))
+    print_to_file(fname, 'Average test MSE = {:.3f}'.format(np.mean(kf_avg_mse)))
+    print_to_file(fname, 'Average test MAE = {:.3f}'.format(np.mean(kf_avg_mae)))
