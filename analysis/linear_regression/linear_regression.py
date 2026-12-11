@@ -55,20 +55,26 @@ def linear_regression_1d(df, out_dir, feature, y_var, r_seed, fname, test_size=0
     # model accuracy on train data
     rse = np.sqrt(results.scale)
     r2 = results.rsquared
+    mae = mean_absolute_error(y_train, results.predict(x_const))
+
+    # print train accuracy metrics
+    print_to_file(fname, 'Train RSE = {:.2f}'.format(rse))
+    print_to_file(fname, 'Train R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
+    print_to_file(fname, 'Train MAE = {:.2f}'.format(mae))
 
     # compute predictions on test data
     x_test_const = sm.add_constant(x_test)
     y_pred_test = results.predict(x_test_const)
-
-    print_to_file(fname, 'Train RSE = {:.2f}'.format(rse))
-    print_to_file(fname, 'Train R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
+    mae_test = mean_absolute_error(y_test, y_pred_test)
 
     # evaluate model on test data and print to file
     r2_test = r2_score(y_test, y_pred_test)
     test_rse = np.sqrt(np.mean((y_test - y_pred_test) ** 2))
 
+    # print test accuracy metrics
     print_to_file(fname, f"Test RSE = {test_rse:.3f}")
     print_to_file(fname, f"Test R2 = {r2_test:.3f}")
+    print_to_file(fname, f"Test MAE = {mae_test:.3f}")
     print_to_file(fname, '')
 
     # plot results
@@ -165,24 +171,27 @@ def multiple_linear_regression(df, out_dir, features, y_var, r_seed, fname, test
     # model accuracy on train data
     rse = np.sqrt(results.scale)
     r2 = results.rsquared
+    mae = mean_absolute_error(y_train, results.predict(x_const))
     f_stat = results.fvalue
     f_stat_pv = results.f_pvalue
 
     # print train accuracy metrics
     print_to_file(fname, 'RSE = {:.2f}'.format(rse))
     print_to_file(fname, 'R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
+    print_to_file(fname, 'MAE = {:.2f}'.format(mae))
     print_to_file(fname, 'F-stat = {:.2f}, p-value = {:.2f}'.format(f_stat, f_stat_pv))
-    
 
     # evaluate model on test data and print to file
     x_test_const = sm.add_constant(x_test)
     y_pred_test = results.predict(x_test_const)
     r2_test = r2_score(y_test, y_pred_test)
     rse_test = np.sqrt(np.mean((y_test - y_pred_test) ** 2))
+    mae_test = mean_absolute_error(y_test, y_pred_test)
 
     # print test accuracy metrics
     print_to_file(fname, f"Test RSE = {rse_test:.3f}")
     print_to_file(fname, f"Test R2 = {r2_test:.3f}")
+    print_to_file(fname, f"Test MAE = {mae_test:.3f}")
     print_to_file(fname, '')
 
     
