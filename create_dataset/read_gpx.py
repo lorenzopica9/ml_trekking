@@ -67,6 +67,42 @@ for gpx_i in gpx_list:
         else:
             down += diff
 
+    # average slope
+    diff_up = dist_up = 0.
+    diff_down = dist_down = 0.
+    max_slope_up = max_slope_down = 0.
+    n_points = 1
+    
+    for p in range(0, len(df.index)-1):
+        elev1 = df['elevation'][p]
+        elev2 = df['elevation'][p+1]
+
+        lat1 = df['latitude'][p]
+        lon1 = df['longitude'][p]
+        lat2 = df['latitude'][p+1]
+        lon2 = df['longitude'][p+1]
+
+        diff = elev2 - elev1
+        dist = compute_distance(lat1, lon1, lat2, lon2)
+
+        if diff >=0:
+            diff_up += diff
+            dist_up += dist
+            if diff/dist > max_slope_up:
+                max_slope_up = diff/dist
+        else:
+            diff_down += diff
+            dist_down += dist
+            if diff/dist < max_slope_down:
+                max_slope_down = diff/dist
+
+        #print(f"Point {p}: diff = {diff}, dist = {dist}, dist_up = {dist_up}, dist_down = {dist_down}, diff_up = {diff_up}, diff_down = {diff_down}, max_slope_up = {max_slope_up}, max_slope_down = {max_slope_down}")
+        n_points += 1
+
+    # compute average elevatio for uphill and downhill parts of trail
+    slope_up = diff_up/dist_up
+    slope_down = diff_down/dist_down
+
     # determine if circular path
     # distance between startind and final points
     print(len(df.index))
@@ -83,6 +119,10 @@ for gpx_i in gpx_list:
         'length': length,
         'uphill': up,
         'downhill': -1*down,
+        'avg_slope_up': slope_up,
+        'avg_slope_down': slope_down,
+        'max_slope_up': max_slope_up,
+        'max_slope_down': max_slope_down,
         'circular': bool_circ
     })
 
