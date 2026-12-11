@@ -28,7 +28,12 @@ def linear_regression_1d(df, out_dir, feature, y_var, r_seed, fname, test_size=0
     y = df[y_var].to_numpy()
 
     # split train-test datasets
-    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
+    x_train_unscaled, x_test_unscaled, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
+
+    # scale data - fair comparison with knn regression, which is sensitive to scale
+    scaler = StandardScaler()
+    x_train = scaler.fit_transform(x_train_unscaled)
+    x_test = scaler.transform(x_test_unscaled)
 
     # start regression
     x_const = sm.add_constant(x_train)
@@ -47,16 +52,28 @@ def linear_regression_1d(df, out_dir, feature, y_var, r_seed, fname, test_size=0
     print_to_file(fname, 'Intercept CI @ 95% = [{:.2f}, {:.2f}]'.format(conf_int[0, 0], conf_int[0, 1]))
     print_to_file(fname, 'Slope('+feature+') CI @ 95% = [{:.2f}, {:.2f}]'.format(conf_int[1, 0], conf_int[1,1]))
 
-    # model accuracy
+    # model accuracy on train data
     rse = np.sqrt(results.scale)
     r2 = results.rsquared
 
-    print_to_file(fname, 'RSE = {:.2f}'.format(rse))
-    print_to_file(fname, 'R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
+    # compute predictions on test data
+    x_test_const = sm.add_constant(x_test)
+    y_pred_test = results.predict(x_test_const)
+
+    print_to_file(fname, 'Train RSE = {:.2f}'.format(rse))
+    print_to_file(fname, 'Train R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
+
+    # evaluate model on test data and print to file
+    r2_test = r2_score(y_test, y_pred_test)
+    test_rse = np.sqrt(np.mean((y_test - y_pred_test) ** 2))
+
+    print_to_file(fname, f"Test RSE = {test_rse:.3f}")
+    print_to_file(fname, f"Test R2 = {r2_test:.3f}")
     print_to_file(fname, '')
 
     # plot results
     x_grid = np.linspace(x_train.min(), x_train.max(), 200)
+    # get prediction for each point in the grid
     pred = results.get_prediction(sm.add_constant(x_grid))
     sf = pred.summary_frame(alpha=0.05)
 
@@ -115,7 +132,12 @@ def multiple_linear_regression(df, out_dir, features, y_var, r_seed, fname, test
     os.makedirs(out_dir_fig, exist_ok=True)
     
     # split data into train and test datasets
-    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
+    x_train_unscaled, x_test_unscaled, y_train, y_test = train_test_split(x, y, test_size=test_size, random_state=r_seed)
+
+    # scale data before regression - fair comparison with knn regression, which is sensitive to scale
+    scaler = StandardScaler()
+    x_train = scaler.fit_transform(x_train_unscaled)
+    x_test = scaler.transform(x_test_unscaled)
 
     # define train df for later plotting
     df_train = pd.DataFrame(x_train, columns=features)
@@ -140,17 +162,30 @@ def multiple_linear_regression(df, out_dir, features, y_var, r_seed, fname, test
         # confidence intervals
         print_to_file(fname, 'Param_'+feat+' CI @ 95% = [{:.2f}, {:.2f}]'.format(conf_int.loc[feat, 0], conf_int.loc[feat, 1]))
 
-    # model accuracy
+    # model accuracy on train data
     rse = np.sqrt(results.scale)
     r2 = results.rsquared
     f_stat = results.fvalue
     f_stat_pv = results.f_pvalue
 
+    # print train accuracy metrics
     print_to_file(fname, 'RSE = {:.2f}'.format(rse))
     print_to_file(fname, 'R2 = {:.2f}. (0: linear fit explains data variation)'.format(r2))
     print_to_file(fname, 'F-stat = {:.2f}, p-value = {:.2f}'.format(f_stat, f_stat_pv))
+    
+
+    # evaluate model on test data and print to file
+    x_test_const = sm.add_constant(x_test)
+    y_pred_test = results.predict(x_test_const)
+    r2_test = r2_score(y_test, y_pred_test)
+    rse_test = np.sqrt(np.mean((y_test - y_pred_test) ** 2))
+
+    # print test accuracy metrics
+    print_to_file(fname, f"Test RSE = {rse_test:.3f}")
+    print_to_file(fname, f"Test R2 = {r2_test:.3f}")
     print_to_file(fname, '')
 
+    
     if(len(features) == 2):
         n_grid=30
 
