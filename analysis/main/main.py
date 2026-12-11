@@ -50,13 +50,17 @@ print_to_file(out_fname,'End dataset inspection.')
 
 # cleanup - remove missing values
 print_to_file(out_fname, 'Cleaning up missing values - dropping empty rows.')
+# replace inf and -inf with NaN, then drop NaN rows
+df_trails.replace([np.inf, -np.inf], np.nan, inplace=True)
 df_trails.dropna(inplace=True)
 
 # one-hot encoding of categorical features
 print_to_file(out_fname, 'Categorical features one-hot encoding.')
 cat_features = ['circular']
 print_to_file(out_fname, 'List of categorical features: ' + ','.join(cat_features))
-df_trails = pd.get_dummies(df_trails, columns=cat_features, drop_first=True).astype(int)
+df_trails = pd.get_dummies(df_trails, columns=cat_features, drop_first=True, dtype=int)
+
+#print(df_trails.to_string())
 
 # exploratory grid before any fit
 print_to_file(out_fname, 'Producing exploratory grid.')
