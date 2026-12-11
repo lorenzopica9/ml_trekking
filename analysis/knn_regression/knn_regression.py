@@ -52,10 +52,20 @@ def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
 
     # knn_regressor accuracy
     r2_train = r2_score(y_train, y_pred_train)
+    mae_train = np.mean(np.abs(y_train - y_pred_train))
+    mse_train = np.mean((y_train - y_pred_train) ** 2)
+
     r2_test = r2_score(y_test, y_pred_test)
+    mae_test = np.mean(np.abs(y_test - y_pred_test))
+    mse_test = np.mean((y_test - y_pred_test) ** 2)
 
     print_to_file(fname, 'Train R2 = {:.3f}'.format(r2_train))
+    print_to_file(fname, 'Train MAE = {:.3f}'.format(mae_train))
+    print_to_file(fname, 'Train MSE = {:.3f}'.format(mse_train))
+    
     print_to_file(fname, 'Test R2 = {:.3f}'.format(r2_test))
+    print_to_file(fname, 'Test MAE = {:.3f}'.format(mae_test))
+    print_to_file(fname, 'Test MSE = {:.3f}'.format(mse_test))
     print_to_file(fname, '')
 
     return [r2_train, r2_test]
