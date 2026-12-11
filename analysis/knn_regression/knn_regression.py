@@ -1,21 +1,15 @@
-from datetime import datetime
-
 import numpy as np
 import pandas as pd
-
-import statsmodels .api as sm
-
 
 import matplotlib.pyplot as plt
 
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler # scale data as preprocessing
-from sklearn.preprocessing import MinMaxScaler   # scale data in 0-1 range
-from sklearn.feature_selection import SequentialFeatureSelector
 
-from sklearn.linear_model import LinearRegression
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.metrics import r2_score
+
+from sklearn.model_selection import KFold
 
 from utilities.printing.print_info import print_to_file
 
@@ -70,6 +64,41 @@ def knn_regression(df, features, y_var, k, r_seed, fname, test_size=0.2):
     print_to_file(fname, 'Test RSE = {:.3f}'.format(rse_test))
     print_to_file(fname, 'Test MAE = {:.3f}'.format(mae_test))
     print_to_file(fname, 'Test MSE = {:.3f}'.format(mse_test))
+    print_to_file(fname, '')
+
+    # perform k-fold cross-validation
+    kf = KFold(n_splits=5, shuffle=True, random_state=r_seed)
+    kf_avg_r2 = []
+    kf_avg_rse = []
+    kf_avg_mae = []
+    kf_avg_mse = []
+
+    for train_index, test_index in kf.split(x):
+        x_train_kf, x_test_kf = x[train_index], x[test_index]
+        y_train_kf, y_test_kf = y[train_index], y[test_index]
+
+        # scale data
+        scaler = StandardScaler()
+        x_train_kf_scaled = scaler.fit_transform(x_train_kf)
+        x_test_kf_scaled = scaler.transform(x_test_kf)
+
+        knn_regressor.fit(x_train_kf_scaled, y_train_kf)
+        y_pred_kf = knn_regressor.predict(x_test_kf_scaled)
+
+        r2_kf = r2_score(y_test_kf, y_pred_kf)
+        mae_kf = np.mean(np.abs(y_test_kf - y_pred_kf))
+        mse_kf = np.mean((y_test_kf - y_pred_kf) ** 2)
+
+        kf_avg_r2.append(r2_kf)
+        kf_avg_rse.append(np.sqrt(mse_kf))
+        kf_avg_mae.append(mae_kf)
+        kf_avg_mse.append(mse_kf)
+
+    print_to_file(fname, 'kNN K-fold cross-validation results:')
+    print_to_file(fname, 'Average test R2 = {:.3f}'.format(np.mean(kf_avg_r2)))
+    print_to_file(fname, 'Average test RSE = {:.3f}'.format(np.mean(kf_avg_rse)))
+    print_to_file(fname, 'Average test MAE = {:.3f}'.format(np.mean(kf_avg_mae)))
+    print_to_file(fname, 'Average test MSE = {:.3f}'.format(np.mean(kf_avg_mse)))
     print_to_file(fname, '')
 
     return [r2_train, r2_test]
